@@ -18,7 +18,7 @@ open; $D "document.getElementById('start').click()" 7000 "document.getElementByI
 ok "녹음 중 화면 켜둠" "$(adb shell dumpsys window windows | grep -A25 $APP/ )" KEEP_SCREEN_ON
 adb shell input keyevent BACK; sleep 1; ok "녹음 중 뒤로 가기 무시" "$($D "!document.getElementById('recording').hidden")" true
 $D "document.getElementById('stop').click()" 2500; shot 4-saved; ok "저장됨" "$($D "document.getElementById('savedText').textContent")" 저장했어요
-SIZE=$($D "last.blob.size" | grep -oE '[0-9]+$'); adb logcat -c; $D "document.getElementById('send').click()"; sleep 5; shot 5-kakao
+SIZE=$($D "last.blob.size" | tail -1 | grep -oE '[0-9]+$'); adb logcat -c; $D "document.getElementById('send').click()"; sleep 5; shot 5-kakao
 L=$(adb logcat -d -s FakeKakao); echo "$L" | tail -1; ok "카톡 대역이 바로 열려 같은 크기의 파일을 받음" "$L" "bytes=$SIZE size=$SIZE"
 ok "고르는 창 없이 카톡이 맨 위" "$(adb shell dumpsys activity activities | grep -m1 -i ResumedActivity)" RecentExcludeIntentFilterActivity
 adb shell input keyevent BACK; sleep 2; ok "돌아오면 넘겼다고 알림" "$($D "document.getElementById('savedText').textContent")" 넘겼어요
