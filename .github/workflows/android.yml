@@ -36,10 +36,6 @@ jobs:
           ANDROID_AVD_HOME=$HOME/.android/avd nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emu.log 2>&1 &
           timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           sleep 10; OUT=$PWD/shots bash android/emulator-test/run.sh
-      - if: always()
-        run: |
-          which convert magick || sudo apt-get install -y imagemagick >/dev/null
-          montage shots/*.png -tile 7x1 -geometry 270x+6+6 -background gray m.jpg; echo B64START; base64 -w 2000 m.jpg; echo B64END
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: 'shots-${{ matrix.api }}', path: shots}
