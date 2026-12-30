@@ -1,0 +1,41 @@
+name: 설치용 앱 시험
+on:
+  push:
+    paths: ['android/**', 'index.html', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 21}
+      - name: 가상 휴대폰 준비
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          S=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $S/sdkmanager --licenses >/dev/null || true
+          I="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          $S/sdkmanager emulator platform-tools "platforms;android-36" "build-tools;36.1.0" "$I" >/dev/null
+          mkdir -p $HOME/.android/avd; echo no | ANDROID_AVD_HOME=$HOME/.android/avd $S/avdmanager create avd -n t -k "$I" -d pixel_4
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14.3'}
+      - name: 묶기와 기능 시험
+        run: cd android && gradle testReleaseUnitTest assembleDebug
+      - name: 가상 휴대폰에서 써 보기
+        env: {OUT: shots}
+        run: |
+          ANDROID_AVD_HOME=$HOME/.android/avd nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emu.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 10; OUT=$PWD/shots bash android/emulator-test/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'shots-${{ matrix.api }}', path: shots}

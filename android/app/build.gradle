@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+// 서명 열쇠는 저장소에 올리지 않는다. STORY_KEYSTORE, STORY_KEYSTORE_PASSWORD 환경 변수로 받는다.
+def keystore = System.getenv('STORY_KEYSTORE')
+
+android {
+    namespace 'com.antlinc.story'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.antlinc.story'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        if (keystore) release {
+            storeFile file(keystore)
+            storePassword System.getenv('STORY_KEYSTORE_PASSWORD')
+            keyAlias 'story'
+            keyPassword System.getenv('STORY_KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes { release { if (keystore) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    testOptions { unitTests.includeAndroidResources = true }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('web')
+}
+
+// 화면은 웹앱과 같은 index.html 하나를 그대로 쓴다.
+def copyWeb = tasks.register('copyWeb', Copy) { from('../..') { include 'index.html', 'icon-192.png' }; into layout.buildDirectory.dir('web') }
+tasks.named('preBuild') { dependsOn copyWeb }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16.1'
+}
